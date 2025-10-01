@@ -1,0 +1,27 @@
+# 项目配置文件
+
+# WebSocket服务器配置
+WEBSOCKET_HOST = "0.0.0.0"
+WEBSOCKET_PORT = 11001
+
+# 群组ID配置
+ADMIN_GROUP_ID = 458136700
+TARGET_GROUP_ID = 649523125
+BACKUP_GROUP_ID = 171357599
+TEST_GROUP_ID = 695789887
+
+# 资源目录
+RESOURCE_DIR = "resource"
+
+# 资源文件路径
+FONT_FILE = "1.ttf"
+BACKGROUND_IMAGE = "1.png"
+
+# API密钥文件路径
+API_KEY_FILE = "key"
+
+# 缓存目录
+CACHE_DIR = "cache"
+
+# 日志目录
+LOGS_DIR = "logs"
