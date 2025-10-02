@@ -14,7 +14,8 @@ from commands.base_commands import (
 )
 from handlers.announcement_handler import handle_announce_command, handle_feedback_command
 from handlers.bedwars_handler import handle_bedwars_command
-from handlers.punishment_handler import handle_mute_command, handle_report_command
+from handlers.punishment_handler import handle_mute_command
+from handlers.report_handler import handle_report_command
 from handlers.help_handler import handle_help_command
 from utils.websocket_utils import send_response
 
@@ -51,25 +52,21 @@ async def handle_message(websocket):
 
                 # 处理公告命令
                 elif is_announce_command(message_text, group_id):
-                    await send_response(websocket, user_id, group_id, message_type, "发送公告中")
                     await handle_announce_command(message_text, group_id, websocket)
                     # 不需要额外的response_message，因为handle_announce_command已经发送了响应
 
                 # 处理反馈命令
                 elif is_feedback_command(message_text):
-                    await send_response(websocket, user_id, group_id, message_type, "发送反馈中")
                     await handle_feedback_command(message_text, user_id, group_id, websocket)
                     # 不需要额外的response_message，因为handle_feedback_command已经发送了响应
 
                 # 处理禁言命令
                 elif is_mute_command(message_text, group_id):
-                    await send_response(websocket, user_id, group_id, message_type, "处理禁言中")
                     await handle_mute_command(message_text, user_id, group_id, websocket)
                     # 不需要额外的response_message，因为handle_mute_command已经发送了响应
 
                 # 处理举报命令
                 elif is_report_command(message_text):
-                    await send_response(websocket, user_id, group_id, message_type, "处理举报中")
                     await handle_report_command(message_text, user_id, group_id, websocket)
                     # 不需要额外的response_message，因为handle_report_command已经发送了响应
 
