@@ -1,6 +1,8 @@
 from config import ADMIN_GROUP_ID, TARGET_GROUP_ID, BACKUP_GROUP_ID, TEST_GROUP_ID
 from utils.websocket_utils import send_message
+import time
 
+_last_feedback_time = {}
 
 async def handle_announce_command(message_text, group_id, websocket):
     """处理公告命令"""
@@ -31,6 +33,19 @@ async def handle_announce_command(message_text, group_id, websocket):
 
 async def handle_feedback_command(message_text, user_id, group_id, websocket):
     """处理反馈命令"""
+    # 新增：冷却时间检查
+    current_time = time.time()
+    last_time = _last_feedback_time.get(user_id)
+    if last_time and (current_time - last_time) < 1200:  # 20分钟 = 1200秒
+        remaining = int(1200 - (current_time - last_time))
+        minutes = remaining // 60
+        seconds = remaining % 60
+        cooldown_msg = f"反馈冷却中，请等待 {minutes}分{seconds}秒后再试。"
+        await send_message(websocket, cooldown_msg, group_id=group_id)
+        return False
+    # 记录本次反馈时间
+    _last_feedback_time[user_id] = current_time
+
     parts = message_text.split()
     if len(parts) >= 3:
         operator = user_id
