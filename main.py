@@ -95,7 +95,10 @@ async def on_connect(websocket, path):
 
 
 # 启动服务器
-start_server = websockets.serve(on_connect, "0.0.0.0", 12001)
-print("WebSocket 服务器已启动")
-asyncio.get_event_loop().run_until_complete(start_server)
-asyncio.get_event_loop().run_forever()
+async def main():
+    async with websockets.serve(on_connect, "0.0.0.0", 12001):
+        print("WebSocket 服务器已启动")
+        await asyncio.Future()  # 永久运行
+
+if __name__ == "__main__":
+    asyncio.run(main())

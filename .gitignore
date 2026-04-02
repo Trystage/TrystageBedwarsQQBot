@@ -3,3 +3,4 @@
 /cache
 /.idea
 resource/key
+*.pyc
