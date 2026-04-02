@@ -258,7 +258,7 @@ async def handle_player_info_query(message_text, user_id, group_id, message_type
                 "params": {
                     "user_id": user_id if message_type == "private" else None,
                     "group_id": group_id if message_type == "group" else None,
-                    "message": f"[CQ:image,file=file:///{output_image_path}]"
+                    "message": f"[CQ:image,file=file://{output_image_path}]"
                 }
             }
         else:
