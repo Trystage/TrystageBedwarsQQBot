@@ -43,8 +43,6 @@ async def handle_feedback_command(message_text, user_id, group_id, websocket):
         cooldown_msg = f"反馈冷却中，请等待 {minutes}分{seconds}秒后再试。"
         await send_message(websocket, cooldown_msg, group_id=group_id)
         return False
-    # 记录本次反馈时间
-    _last_feedback_time[user_id] = current_time
 
     parts = message_text.split()
     if len(parts) >= 3:
@@ -53,6 +51,8 @@ async def handle_feedback_command(message_text, user_id, group_id, websocket):
         feedback_msg = f"已向服务器管理员反馈"
         await send_message(websocket, feedback_msg, group_id=group_id)
         feedback_msg = f"收到[CQ:at,qq={operator}],所在群聊{group_id}\n反馈: {message}"
+        # 记录本次反馈时间
+        _last_feedback_time[user_id] = current_time
         await send_message(websocket, feedback_msg, group_id=ADMIN_GROUP_ID)
         await send_message(websocket, feedback_msg, group_id=BACKUP_GROUP_ID)
         await send_message(websocket, feedback_msg, group_id=TEST_GROUP_ID)
