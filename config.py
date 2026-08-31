@@ -1,4 +1,7 @@
-# 项目配置文件
+from pathlib import Path
+
+# 项目根目录
+PROJECT_ROOT = Path(__file__).parent
 
 # WebSocket服务器配置
 WEBSOCKET_HOST = "0.0.0.0"
@@ -11,17 +14,18 @@ BACKUP_GROUP_ID = 171357599
 TEST_GROUP_ID = 695789887
 
 # 资源目录
-RESOURCE_DIR = "resource"
+RESOURCE_DIR = PROJECT_ROOT / "resource"
+DATA_DIR = PROJECT_ROOT / "data"
 
 # 资源文件路径
-FONT_FILE = "1.ttf"
-BACKGROUND_IMAGE = "1.png"
+FONT_FILE = RESOURCE_DIR / "1.ttf"
+BACKGROUND_IMAGE = RESOURCE_DIR / "1.png"
 
 # API密钥文件路径
-API_KEY_FILE = "key"
+API_KEY_FILE = RESOURCE_DIR / "key"
 
 # 缓存目录
-CACHE_DIR = "cache"
+CACHE_DIR = PROJECT_ROOT / "cache"
 
 # 日志目录
-LOGS_DIR = "logs"
+LOGS_DIR = PROJECT_ROOT / "logs"

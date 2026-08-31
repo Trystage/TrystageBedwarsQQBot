@@ -25,7 +25,7 @@ API_KEY = load_api_key()
 
 async def get_player_data(player_name: str) -> dict:
     # 从API获取玩家信息
-    url = f"http://api.trystage.win/v1/player?name={player_name}&key={API_KEY}"
+    url = f"http://api.trystage.cn/v1/player?name={player_name}&key={API_KEY}"
 
     try:
         async with aiohttp.ClientSession() as session:
