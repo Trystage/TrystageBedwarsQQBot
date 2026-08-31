@@ -180,7 +180,8 @@ def generate_image(player_info: dict, background_image_path: str, font_path: str
                 draw.text((name_pos[0] + rank_width + plus_width, name_pos[1]), "]", font=font, fill=rank_color)
             else:
                 if player_rank == "default":
-                    player_name_position = (name_pos[0] + 20, name_pos[1])
+                    rank_width = 0
+                    plus_width = 0
                 else:
                     draw.text(name_pos, f"[{player_rank.upper()}]", font=font, fill=rank_color)
                     rank_width = draw.textlength(f"[{player_rank.upper()}", font=font)
