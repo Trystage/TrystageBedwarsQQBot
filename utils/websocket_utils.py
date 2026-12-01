@@ -11,6 +11,10 @@ async def send_response(websocket, user_id, group_id, message_type, message):
             "message": message
         }
     }
+
+    if isinstance(response_message.get("params"), dict):
+        for k in [k for k, v in response_message["params"].items() if v is None]:
+            del response_message["params"][k]
     response_json = json.dumps(response_message)
     await websocket.send(response_json)
 
@@ -28,6 +32,10 @@ async def send_message(websocket, message, user_id=None, group_id=None):
             "message": message
         }
     }
+
+    if isinstance(response_message.get("params"), dict):
+        for k in [k for k, v in response_message["params"].items() if v is None]:
+            del response_message["params"][k]
     response_json = json.dumps(response_message)
     await websocket.send(response_json)
 
@@ -42,6 +50,10 @@ async def send_mute(websocket, group_id, user_id, duration):
             "duration": duration
         }
     }
+
+    if isinstance(response_message.get("params"), dict):
+        for k in [k for k, v in response_message["params"].items() if v is None]:
+            del response_message["params"][k]
     response_json = json.dumps(mute_action)
     await websocket.send(response_json)
 

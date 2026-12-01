@@ -76,6 +76,10 @@ async def handle_message(websocket):
 
                 # 发送响应消息（如果有的话）
                 if response_message:
+                    if isinstance(response_message.get("params"), dict):
+                        for k in [k for k, v in response_message["params"].items() if v is None]:
+                            del response_message["params"][k]
+
                     response_json = json.dumps(response_message)
                     await websocket.send(response_json)
 
