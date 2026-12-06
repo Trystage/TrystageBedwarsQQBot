@@ -20,6 +20,8 @@ DATA_DIR = PROJECT_ROOT / "data"
 # 资源文件路径
 FONT_FILE = RESOURCE_DIR / "1.ttf"
 BACKGROUND_IMAGE = RESOURCE_DIR / "1.png"
+# 预先抠好的角色立绘（透明底）。存在时优先使用，省去运行时抠图。
+HERO_IMAGE = RESOURCE_DIR / "2.png"
 
 # API密钥文件路径
 API_KEY_FILE = RESOURCE_DIR / "key"
