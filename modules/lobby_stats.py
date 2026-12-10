@@ -1,9 +1,9 @@
 # "/tbw stats <玩家名>" 大厅数据查询(大厅等级、经验、街机硬币、语言、Rank 礼物)。
 # 与 bedwarsstats.py 分开:那边负责 Bedwars 卡片查询主流程,
 # 这边做大厅域的数据整理与命令入口,便于单独测试,也避免主文件超长。
-# 渲染复用 handlers.lobby_card 的 MD3 卡片(与 Bedwars 卡片共用绘制组件)。
+# 渲染复用 utils.lobby_card 的 MD3 卡片(与 Bedwars 卡片共用绘制组件)。
 
-from handlers.lobby_card import render_lobby_card
+from utils.lobby_card import render_lobby_card
 from modules.bedwarsstats import get_player_data, normalize_rank, render_card_response
 
 
@@ -25,9 +25,13 @@ def build_lobby_card_info(player_name: str, data: dict) -> dict:
     economy = data.get("economy") if isinstance(data.get("economy"), dict) else {}
     rankgift = data.get("rankgift") if isinstance(data.get("rankgift"), dict) else {}
 
+    plus_color = data.get("rankPlusColor")
+
     return {
         "玩家名": data.get("name") or player_name,
         "rank": normalize_rank(data),
+        # rankPlusColor 透传:生效前缀「+」段颜色名(如 DARK_BLUE);API 在无 + 段时省略该键。
+        "rankPlusColor": plus_color if isinstance(plus_color, str) else None,
         "大厅等级": _num(level.get("lastlevel")),
         "经验": _num(level.get("experience")),
         "街机硬币": _num(economy.get("arcade")),

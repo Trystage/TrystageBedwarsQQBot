@@ -5,7 +5,7 @@ from urllib.parse import quote
 import aiohttp
 
 from config import CACHE_DIR, API_KEY_FILE, BACKGROUND_IMAGE, API_BASE_URL
-from handlers.stats_card import render_stats_card
+from utils.stats_card import render_stats_card
 from modules.mode_stats import MODE_OPTIONS_HINT, mode_corner_label, overlay_mode_stats, resolve_mode
 
 
@@ -173,6 +173,8 @@ def build_player_card_info(player_name: str, data: dict) -> dict:
     lang = _find_player_value(data, "language", "lang", "locale", "语言")
     iso = str(lang) if lang not in (None, "") else "—"
 
+    plus_color = data.get("rankPlusColor")
+
     return {
         "玩家名": name,
         "胜场": wins,
@@ -189,6 +191,8 @@ def build_player_card_info(player_name: str, data: dict) -> dict:
         "level_progress": level_progress,
         "语言": iso,
         "rank": normalize_rank(data),
+        # rankPlusColor 透传:生效前缀「+」段颜色名(如 DARK_BLUE);API 在无 + 段时省略该键。
+        "rankPlusColor": plus_color if isinstance(plus_color, str) else None,
     }
 
 

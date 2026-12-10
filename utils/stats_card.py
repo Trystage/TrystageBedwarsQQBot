@@ -18,6 +18,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter
 
 from config import BACKGROUND_IMAGE, HERO_IMAGE
+from utils import mccolor
 from utils.md3 import (
     ColorScheme,
     elevation_shadow,
@@ -316,16 +317,65 @@ def _rank_label(player_info: dict) -> tuple[str, str | None]:
     return rank.upper(), None
 
 
-def _chip(draw: ImageDraw.ImageDraw, pos, text: str, fill: str, text_color: str, size: int) -> int:
+# 段位颜色:段位文本(_rank_label 派生)→ 游戏内同款前缀文本(含 & 色码)。
+# 颜色对齐服务器游戏内段位前缀配置;表外段位(owner/helper/gm 等)用主题色。
+# 表内「+」段颜色为默认值;API 给出 rankPlusColor(生效前缀「+」段颜色名)时优先于默认——
+# 用户级前缀可自定义 ++ 颜色(如深蓝 ++/粉 ++)。
+RANK_COLORS = {
+    "[MVP]": "&b[MVP]",
+    "[MVP+]": "&b[MVP&c+&b]",
+    "[MVP++]": "&6[MVP&c++&6]",
+    "[VIP]": "&a[VIP]",
+    "[VIP+]": "&a[VIP&6+&a]",
+    "[YOUTUBE]": "&c[&fYOUTUBE&c]",
+    "[BILIBILI]": "&d[BILIBILI]",
+}
+
+
+def build_identity_line(player_info: dict, name: str, draw: ImageDraw.ImageDraw, x: int, y: int,
+                        theme: Theme, dp, max_w: int, corner_label: str | None = None) -> int:
+    """三张卡片共用的身份行:单行渲染「[段位] 玩家名」(corner_label 给出时居中两者之间)。
+
+    无背景框,整行同一字号同一字体(按可用宽度自动收缩);RANK_COLORS 内的段位按
+    游戏内前缀色码逐段渲染,表外段位用主题色;API 给出 rankPlusColor(生效前缀
+    「+」段颜色名)时覆盖默认「+」段色码;玩家名继承前缀尾部色码(与游戏内一致)。
+    返回行尾 x 坐标。
+    """
+    prefix, plus = _rank_label(player_info)
+    colored = None
+    if prefix:
+        label = f"[{prefix}" + (f"+{plus}]" if plus else "]")
+        colored = RANK_COLORS.get(label)
+        plus_code = mccolor.color_code_for_name(str(player_info.get("rankPlusColor") or ""))
+        if colored and plus and plus_code:
+            # rankPlusColor 优先:替换「+」串前紧邻的色码(如 &c++ → &1++)。
+            idx = colored.find("+")
+            amp = colored.rfind("&", 0, idx)
+            if amp != -1 and idx - amp == 2:
+                colored = colored[:amp + 1] + plus_code + colored[amp + 2:]
+
+    # 名字颜色:游戏内名字颜色由前缀最后生效色码决定;表外段位用主题色。
+    name_color = mccolor.last_color(colored, theme.text) if colored else theme.text
+    segs: list[tuple[str, str]] = []
+    if prefix:
+        if colored:
+            segs += [(chunk, color or theme.text) for chunk, color, _bold in mccolor.segments(colored)]
+        else:
+            segs.append((label, theme.text))
+        segs.append((" ", theme.text))
+    if corner_label:
+        segs.append((corner_label, theme.text))
+        segs.append((" ", theme.text))
+    segs.append((name, name_color))
+
+    plain = "".join(chunk for chunk, _ in segs)
+    size = fit_text_size(plain, "bold", max_w, dp(32), dp(13))
     font = load_font("bold", size)
-    tw = font.getlength(text)
-    pad_x, pad_y = round(size * 0.8), round(size * 0.35)
-    h = size + pad_y * 2
-    w = tw + pad_x * 2
-    x0, y0 = pos
-    rounded_rect(draw, (x0, y0, x0 + w, y0 + h), radius=h // 2, fill=fill)
-    draw.text((x0 + pad_x, y0 + pad_y - 2), text, font=font, fill=text_color)
-    return round(w)
+    cursor = x
+    for chunk, color in segs:
+        _text(draw, (cursor, y), chunk, "bold", size, color, anchor="lm")
+        cursor += font.getlength(chunk)
+    return round(cursor)
 
 
 def _progress_bar(draw: ImageDraw.ImageDraw, box, ratio: float | None, theme: Theme,
@@ -440,28 +490,12 @@ def render_stats_card(
     # ---------------- 身份行 ----------------
     head_top = dp(28)
     head_h = dp(46)
-    cursor = content_left
-    prefix, plus = _rank_label(player_info)
-    if prefix:
-        label = f"[{prefix}" + (f"+{plus}]" if plus else "]")
-        cursor += _chip(draw, (cursor, head_top + (head_h - (dp(16) + 12)) / 2),
-                        label, theme.chip_bg, theme.chip_text, dp(16)) + dp(14)
-
-    # 模式卡:身份行左上角加模式标签(与玩家名同色、同字号),如「Solo模式」
-    if corner_label:
-        corner_size = fit_text_size(corner_label, "bold", round(content_w * 0.5), dp(32), dp(13))
-        _text(draw, (cursor, head_top + head_h / 2), corner_label, "bold", corner_size,
-              theme.text, anchor="lm")
-        cursor += load_font("bold", corner_size).getlength(corner_label) + dp(14)
-
-    # 身份行不再带右上角元信息:等级已由主面板的「标签+数字+经验进度条」块承载,
-    # 品牌字统一移到卡片右下角(见函数末尾)。
+    # 身份行:段位与玩家名一行(三卡共用构件),无背景框,整行同字号同字体;
+    # 模式标签(corner_label)给出时位于段位与名字之间。
     name = str(player_info.get("玩家名") or "Unknown")
-
-    name_max = (content_right - dp(16)) - cursor
-    name_size = fit_text_size(name, "bold", name_max, dp(32), dp(13))
-    _text(draw, (cursor, head_top + head_h / 2), name, "bold", name_size,
-          theme.text, max_w=name_max, anchor="lm")
+    line_max = (content_right - dp(16)) - content_left
+    build_identity_line(player_info, name, draw, content_left, head_top + head_h / 2,
+                        theme, dp, line_max, corner_label=corner_label)
 
     div_y = head_top + head_h + dp(4)
     draw.line((content_left, div_y, content_right, div_y), fill=theme.divider, width=max(1, dp(1)))

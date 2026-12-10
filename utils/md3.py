@@ -216,31 +216,12 @@ def extract_seed_color(image_path: str | Path, region: tuple[float, float, float
 # ----------------------------------------------------------------- 字体
 
 
-FONT_CANDIDATES = {
-    "bold": ["msyhbd.ttc", "Deng.ttf", "segoeuib.ttf", "arialbd.ttf"],
-    "regular": ["msyh.ttc", "Deng.ttf", "segoeui.ttf", "arial.ttf"],
-    "icon": ["segmdl2.ttf"],
-}
-
-
 @lru_cache(maxsize=32)
-def load_font(kind: str, size: int, prefer_system: bool = True) -> ImageFont.FreeTypeFont:
-    """加载字体。
+def load_font(kind: str, size: int) -> ImageFont.FreeTypeFont:
+    """加载渲染字体:一律调用 config 里的 truetype 字体(config.FONT_FILE)。
 
-    项目自带的 1.ttf 是像素字体，仅在大字号下可读，这里默认优先使用系统
-    字体以获得 MD3 所需的现代无衬线观感；找不到时回落到项目字体。
+    kind 保留为调用方参数(当前单一字体文件不区分粗细),便于以后扩展多字体文件。
     """
-    import os
-
-    if prefer_system:
-        fonts_dir = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
-        for name in FONT_CANDIDATES.get(kind, []):
-            path = fonts_dir / name
-            if path.exists():
-                try:
-                    return ImageFont.truetype(str(path), size)
-                except Exception:
-                    continue
     from config import FONT_FILE
 
     return ImageFont.truetype(str(FONT_FILE), size)

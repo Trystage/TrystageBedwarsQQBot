@@ -11,7 +11,7 @@
 输入 dict 用与 Bedwars 卡片一致的中文字段约定(玩家名/rank/大厅等级/经验/
 街机硬币/语言/礼物送出/礼物收到/礼物Rank送出)。
 
-绘制原语复用 handlers.stats_card 与 utils.md3(公共逻辑沉淀,不复制粘贴);
+绘制原语复用 utils.stats_card 与 utils.md3(公共逻辑沉淀,不复制粘贴);
 其中下划线开头的构件是 stats_card 的内部工具,跨模块复用属有意为之。
 """
 
@@ -22,18 +22,17 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 from config import BACKGROUND_IMAGE
-from handlers.stats_card import (
+from utils.stats_card import (
     CHARACTER_REGION,
     StatGroup,
     StatItem,
     _blend,
-    _chip,
     _fit_hero,
     _fmt_int,
-    _rank_label,
     _seed_color_from_hero,
     _text,
     _vertical_glow,
+    build_identity_line,
     draw_stat_groups,
     resolve_theme,
 )
@@ -129,13 +128,6 @@ def render_lobby_card(
     # ---------------- 身份行 ----------------
     head_top = dp(28)
     head_h = dp(46)
-    cursor = content_left
-    prefix, plus = _rank_label(player_info)
-    if prefix:
-        label = f"[{prefix}" + (f"+{plus}]" if plus else "]")
-        cursor += _chip(draw, (cursor, head_top + (head_h - (dp(16) + 12)) / 2),
-                        label, theme.chip_bg, theme.chip_text, dp(16)) + dp(14)
-
     name = str(player_info.get("玩家名") or "Unknown")
     meta = f"语言 {m['lang']}"
     meta_size = dp(15)
@@ -143,10 +135,10 @@ def render_lobby_card(
     _text(draw, (content_right, head_top + head_h / 2), meta, "regular", meta_size,
           theme.text_dim, anchor="rm")
 
-    name_max = (content_right - dp(16) - meta_w) - cursor
-    name_size = fit_text_size(name, "bold", name_max, dp(32), dp(13))
-    _text(draw, (cursor, head_top + head_h / 2), name, "bold", name_size,
-          theme.text, max_w=name_max, anchor="lm")
+    # 身份行:段位与玩家名一行(三卡共用构件),无背景框,整行同字号同字体。
+    line_max = (content_right - dp(16) - meta_w) - content_left
+    build_identity_line(player_info, name, draw, content_left, head_top + head_h / 2,
+                        theme, dp, line_max)
 
     div_y = head_top + head_h + dp(4)
     draw.line((content_left, div_y, content_right, div_y), fill=theme.divider, width=max(1, dp(1)))
