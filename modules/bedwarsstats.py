@@ -1,10 +1,12 @@
 import os
 import uuid
+from urllib.parse import quote
 
 import aiohttp
 
-from config import CACHE_DIR, TARGET_GROUP_ID, API_KEY_FILE, BACKGROUND_IMAGE
+from config import CACHE_DIR, API_KEY_FILE, BACKGROUND_IMAGE, API_BASE_URL
 from handlers.stats_card import render_stats_card
+from modules.mode_stats import MODE_OPTIONS_HINT, mode_corner_label, overlay_mode_stats, resolve_mode
 
 
 # 读取API密钥
@@ -71,7 +73,12 @@ def _find_player_value(player_info: dict, *keys, default=None):
 
 async def get_player_data(player_name: str) -> dict:
     # 从API获取玩家信息
-    url = f"http://api.trystage.cn/v1/player?name={player_name}&key={API_KEY}"
+    if not API_KEY:
+        print("未配置API密钥,无法查询。")
+        return None
+
+    # URL 编码,防止玩家名/密钥中的特殊字符(空格、&等)破坏查询串
+    url = f"{API_BASE_URL}?name={quote(player_name)}&key={quote(API_KEY)}"
 
     try:
         async with aiohttp.ClientSession() as session:
@@ -92,6 +99,11 @@ async def get_player_data(player_name: str) -> dict:
 
                 # 从player字段中提取数据
                 player_info = player_data['player']
+                # 玩家不存在时 API 返回 player:null(success:false);统一按"未找到"处理,
+                # 否则后续 `'stats' in None` 会抛 TypeError 被外层吞成"请求异常"
+                if not isinstance(player_info, dict):
+                    print(f"玩家 {player_name} 不存在或查询失败")
+                    return None
 
                 # 提取Bedwars统计数据
                 if 'stats' in player_info and 'Bedwars' in player_info['stats']:
@@ -99,15 +111,85 @@ async def get_player_data(player_name: str) -> dict:
                     # 将Bedwars统计数据合并到player_info中
                     player_info.update(bedwars_stats)
 
-                # 添加其他字段
-                player_info['name'] = player_data.get('name', player_name)
-                player_info['rank'] = player_data.get('rank', 'default')
-                player_info['packageRank'] = player_data.get('packageRank', 'default')
+                # name/rank/packageRank:对齐格式在 player 内(已在 player_info 上);
+                # 旧格式在顶层,双位置兜底(or 同时兜住"键缺失"与"值为 null"两种情况)
+                player_info['name'] = player_info.get('name') or player_data.get('name') or player_name
+                player_info['rank'] = player_info.get('rank') or player_data.get('rank') or 'default'
+                player_info['packageRank'] = player_info.get('packageRank') or player_data.get('packageRank') or 'default'
 
                 return player_info
     except Exception as e:
         print(f"API请求异常: {e}")
         return None
+
+
+def normalize_rank(data: dict) -> str:
+    """段位归一化:优先 rank,为 default 时用 packageRank 兜底;统一去掉分隔符并转小写。
+
+    Bedwars 卡片与大厅卡片共用同一口径,避免两处各写一套。
+    """
+    rank = data.get("rank") or "default"
+    package_rank = data.get("packageRank") or "default"
+    chosen = rank if rank != "default" else package_rank
+    # 原实现先 upper() 再 lower(),净效果等价于直接 lower(),这里简化
+    return chosen.replace("_PLUS", "+").replace("_", "").lower()
+
+
+def build_player_card_info(player_name: str, data: dict) -> dict:
+    """把 get_player_data 的扁平化响应整理成卡片渲染所需的中文字段 dict(纯函数,无 IO)。
+
+    全局卡片与模式卡片共用:模式卡片在其结果上覆盖单模式数值(overlay_mode_stats)。
+    """
+    name = data.get("name") or player_name
+    wins = data.get("wins_bedwars", 0)
+    looses = data.get("losses_bedwars", 0)
+    kills = data.get("kills_bedwars", 0)
+    deaths = data.get("deaths_bedwars", 0)
+    final_kills = data.get("final_kills_bedwars", 0)
+    final_deaths = data.get("final_deaths_bedwars", 0)
+    beds_destroyed = data.get("beds_broken_bedwars", 0)
+    games_played = data.get("games_played_bedwars", 0)
+
+    # 等级与经验:床战等级数据源 player.bedwarsLevel = {level, xp, xpRequired}(player_levels 表)。
+    # xpRequired=升级所需经验;无行时 API 回全 0,渲染层按「等级≤0 视为无数据」规则显示"—",
+    # 不会显示假的 0 或伪造比例。大厅等级(player.level)由大厅卡片单独消费,不在本卡展示。
+    bw_level_obj = data.get("bedwarsLevel")
+    if isinstance(bw_level_obj, dict):
+        level = bw_level_obj.get("level")
+        xp = bw_level_obj.get("xp")
+        xp_required = bw_level_obj.get("xpRequired")
+        level_progress = None
+    else:
+        # 其他数据源的宽容匹配兜底:先按精确名,再按常见变体,
+        # 最后在常见的嵌套位置里递归找一遍。取不到时返回 None,渲染层不会显示假的 0。
+        level = _find_player_value(data, "level", "bedwars_level", "bw_level", "BedwarsLevel", "等级")
+        xp = _find_player_value(data, "xp", "XP", "experience", "bedwars_experience", "total_xp", "经验")
+        xp_required = _find_player_value(
+            data, "/req", "req", "xp_required", "xp_req", "xpReq", "next_level_xp",
+            "level_xp", "required_xp", "next_xp", "升级所需经验",
+        )
+        level_progress = _find_player_value(data, "level_progress", "levelProgress", "progress", "xp_progress")
+
+    lang = _find_player_value(data, "language", "lang", "locale", "语言")
+    iso = str(lang) if lang not in (None, "") else "—"
+
+    return {
+        "玩家名": name,
+        "胜场": wins,
+        "败场": looses,
+        "击杀": kills,
+        "死亡": deaths,
+        "FK": final_kills,
+        "FD": final_deaths,
+        "拆床": beds_destroyed,
+        "场次": games_played,
+        "等级": level,
+        "xp": xp,
+        "xp_req": xp_required,
+        "level_progress": level_progress,
+        "语言": iso,
+        "rank": normalize_rank(data),
+    }
 
 
 async def query_player_info(player_name: str) -> dict:
@@ -116,135 +198,94 @@ async def query_player_info(player_name: str) -> dict:
     if not data:
         return None
 
-    # 提取需要的字段
-    name = data.get('name', player_name)
-    wins = data.get('wins_bedwars', 0)
-    kills = data.get('kills_bedwars', 0)
-    final_kills = data.get('final_kills_bedwars', 0)
-    looses = data.get('losses_bedwars', 0)
-    deaths = data.get('deaths_bedwars', 0)
-    final_deaths = data.get('final_deaths_bedwars', 0)
-    beds_destroyed = data.get('beds_broken_bedwars', 0)
-    games_played = data.get('games_played_bedwars', 0)
-    # 等级与经验：字段名以 API 实际返回为准（历史上用的是 xp 与 /req）。
-    # 因为文档未公开 schema，这里做宽容匹配：先按精确名，再按常见变体，
-    # 最后在常见的嵌套位置里递归找一遍。取不到时返回 None，
-    # 渲染层会退化为「经验数据不可用」，不会显示假的 0。
-    ctx = data if isinstance(data, dict) else {}
-    level = _find_player_value(
-        ctx, "level", "bedwars_level", "bw_level", "BedwarsLevel", "等级",
-    )
-    xp = _find_player_value(
-        ctx, "xp", "XP", "experience", "bedwars_experience", "total_xp", "经验",
-    )
-    xp_required = _find_player_value(
-        ctx,
-        "/req", "req", "xp_required", "xp_req", "xpReq", "next_level_xp",
-        "level_xp", "required_xp", "next_xp", "升级所需经验",
-    )
-    level_progress = _find_player_value(
-        ctx, "level_progress", "levelProgress", "progress", "xp_progress",
-    )
-    lang = _find_player_value(ctx, "language", "lang", "locale", "语言")
-    iso = str(lang) if lang not in (None, "") else "—"
+    return build_player_card_info(player_name, data)
 
-    # 计算比率
-    w_l_ratio = wins / (looses if looses != 0 else 1)
-    fk_d_ratio = final_kills / (final_deaths if final_deaths != 0 else 1)
-    k_d_ratio = kills / (deaths if deaths != 0 else 1)
 
+def render_card_response(card_info: dict, message_type, user_id, group_id,
+                         renderer, file_tag: str, **render_kwargs) -> dict:
+    """把卡片渲染到缓存目录的独立文件,并返回 send_msg 图片响应结构。
+
+    每张图独立文件名:避免多个群同时查询时互相覆盖。renderer 为
+    render_stats_card / render_lobby_card 这类 (info, background, output) 签名;
+    额外渲染参数(如 corner_label)经 render_kwargs 透传。
+    """
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    output_image_path = os.path.abspath(
+        os.path.join(CACHE_DIR, f"{file_tag}_{uuid.uuid4().hex[:12]}.png")
+    )
+    renderer(card_info, BACKGROUND_IMAGE, output_image_path, **render_kwargs)
     return {
-        "玩家名": name,
-        "胜场": wins,
-        "败场": looses,
-        "W/L": f"{w_l_ratio:.2f}",
-        "击杀": kills,
-        "死亡": deaths,
-        "K/D": f"{k_d_ratio:.2f}",
-        "FK": final_kills,
-        "FD": final_deaths,
-        "FK/D": f"{fk_d_ratio:.2f}",
-        "拆床": beds_destroyed,
-        "场次": games_played,
-        "等级": level,
-        "xp": xp,
-        "xp_req": xp_required,
-        "level_progress": level_progress,
-        "语言": iso,
-        "rank": "default",
-        "TrystageBedwars": TARGET_GROUP_ID,
+        "action": "send_msg",
+        "params": {
+            "user_id": user_id if message_type == "private" else None,
+            "group_id": group_id if message_type == "group" else None,
+            "message": f"[CQ:image,file=file://{output_image_path}]"
+        }
     }
-
-
-async def query_player_rank(player_name: str) -> str:
-    data = await get_player_data(player_name)
-
-    if not data:
-        return "default"
-
-    # 提取玩家等级信息
-    rank = data.get('rank', 'default')
-    package_rank = data.get('rank', 'default')
-
-    # 使用rank或packageRank，优先使用rank
-    player_rank = rank if rank != 'default' else package_rank
-
-    player_rank = player_rank.replace("_PLUS", "+").replace("_", "").upper()
-
-    # 将结果转换为小写
-    player_rank = player_rank.lower()
-
-    return player_rank
 
 
 async def handle_player_info_query(message_text, user_id, group_id, message_type):
     try:
         print(f"处理玩家信息查询: {message_text}")
-        player_name = message_text[len("/tbw bw"):].strip()
-        print(f"玩家名: {player_name}")
-        # 添加调试信息
-        print(f"调用query_player_info前的player_name: '{player_name}'")
+        rest = message_text[len("/tbw bw"):].strip()
+
+        # 模式查询:"/tbw bw <玩家名> [模式]" 模式为位置参数,经验版直接跟在模式后(如 solo xp)。
+        # 名字不含空格,玩家名恒为 parts[0],无歧义。
+        parts = rest.split()
+        if len(parts) >= 2:
+            mode_player = parts[0]
+            mode_spec = " ".join(parts[1:])
+            prefix, label = resolve_mode(mode_spec)
+
+            if prefix is None:
+                mode_message = f"无法识别的模式「{mode_spec}」。{MODE_OPTIONS_HINT}"
+            else:
+                mode_data = await get_player_data(mode_player)
+                if not mode_data:
+                    mode_message = f"未找到玩家名为 {mode_player} 的信息。"
+                else:
+                    games = mode_data.get(f"{prefix}_games_played_bedwars")
+                    display = mode_data.get("name") or mode_player
+                    if games is None:
+                        mode_message = f"{label} 模式尚未开放(无此模式数据)。"
+                    elif games == 0:
+                        mode_message = f"玩家 {display} 暂无 {label} 模式对局记录。"
+                    else:
+                        # 模式查询同样出卡片:与全局卡片同版式,数值覆盖为该模式的,
+                        # 身份行左上角加模式标签(与玩家名同色同大小)。
+                        card_info = overlay_mode_stats(
+                            build_player_card_info(mode_player, mode_data), mode_data, prefix)
+                        return render_card_response(
+                            card_info, message_type, user_id, group_id, render_stats_card,
+                            "mode_stats", corner_label=mode_corner_label(prefix), wins_label="胜场",
+                        )
+
+            return {
+                "action": "send_msg",
+                "params": {
+                    "user_id": user_id if message_type == "private" else None,
+                    "group_id": group_id if message_type == "group" else None,
+                    "message": mode_message
+                }
+            }
+
+        player_name = rest
         player_info = await query_player_info(player_name)
-        print(f"玩家信息: {player_info}")
-        if player_info is None:
-            print("query_player_info返回了None")
-        else:
-            print("query_player_info返回了有效数据")
 
         if player_info:
-            # 每张图独立文件名：避免多个群同时查询时互相覆盖
-            os.makedirs(CACHE_DIR, exist_ok=True)
-            output_image_path = os.path.abspath(
-                os.path.join(CACHE_DIR, f"player_stats_{uuid.uuid4().hex[:12]}.png")
-            )
-            # 在生成图片前获取玩家等级
-            player_rank = await query_player_rank(player_name)
-            # 创建一个包含玩家等级信息的player_info副本
-            player_info_with_rank = player_info.copy()
-            player_info_with_rank["rank"] = player_rank
+            # MD3 风格渲染:配色从背景图角色身上提取;段位已在 build_player_card_info 内归一化
+            return render_card_response(
+                player_info, message_type, user_id, group_id, render_stats_card, "player_stats")
 
-            # MD3 风格渲染：配色从背景图角色身上提取
-            render_stats_card(player_info_with_rank, BACKGROUND_IMAGE, output_image_path)
-            print(f"图片生成完成: {output_image_path}")
-
-            return {
-                "action": "send_msg",
-                "params": {
-                    "user_id": user_id if message_type == "private" else None,
-                    "group_id": group_id if message_type == "group" else None,
-                    "message": f"[CQ:image,file=file://{output_image_path}]"
-                }
+        print(f"未找到玩家名为 {player_name} 的信息")
+        return {
+            "action": "send_msg",
+            "params": {
+                "user_id": user_id if message_type == "private" else None,
+                "group_id": group_id if message_type == "group" else None,
+                "message": f"未找到玩家名为 {player_name} 的信息。"
             }
-        else:
-            print("未找到玩家信息")
-            return {
-                "action": "send_msg",
-                "params": {
-                    "user_id": user_id if message_type == "private" else None,
-                    "group_id": group_id if message_type == "group" else None,
-                    "message": f"未找到玩家名为 {player_name} 的信息。"
-                }
-            }
+        }
     except Exception as e:
         print(f"处理玩家信息查询时出错: {e}")
         import traceback

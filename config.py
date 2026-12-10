@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 # 项目根目录
@@ -25,6 +26,10 @@ HERO_IMAGE = RESOURCE_DIR / "2.png"
 
 # API密钥文件路径
 API_KEY_FILE = RESOURCE_DIR / "key"
+
+# 玩家数据 API 地址。默认指向线上旧 API;指向自建新 API 时用环境变量覆盖,
+# 例如 TBW_API_BASE_URL=http://localhost:50008/v1/player
+API_BASE_URL = os.getenv("TBW_API_BASE_URL", "https://api.trystage.cn/v1/player")
 
 # 缓存目录
 CACHE_DIR = PROJECT_ROOT / "cache"

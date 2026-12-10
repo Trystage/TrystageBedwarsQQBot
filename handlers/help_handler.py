@@ -13,6 +13,9 @@ async def handle_help_command(message_text, user_id, group_id, message_type):
     
 基础命令：
 /tbw bw <玩家名> - 查询玩家的Bedwars统计数据
+/tbw bw <玩家名> <模式> - 查询玩家的分模式统计卡片(左上角标注模式名;模式:solo、4s、2v2/duel、ranked,经验版模式后加 xp)
+/tbw duel <玩家名> - 查询玩家竞技场数据(低版本 Duels / 高版本 Practice)
+/tbw stats <玩家名> - 查询玩家大厅数据卡片(大厅等级、经验、街机硬币、语言、Rank 礼物)
 /tbw pl 或 /tbw lb - 查看玩家列表（已弃用）
 /tbw ref <反馈内容> - 向管理组发送反馈信息
 /tbw report <QQ> <原因>
@@ -24,6 +27,9 @@ async def handle_help_command(message_text, user_id, group_id, message_type):
 使用示例：
 /tbw report @rootlaw03 刷屏
 /tbw bw k05 - 查询玩家k05的Bedwars统计数据
+/tbw bw k05 solo - 仅查询玩家k05的单人局数据卡片
+/tbw duel k05 - 查询玩家k05的竞技场数据
+/tbw stats k05 - 查询玩家k05的大厅数据卡片
 /tbw ref 管理组变女仆!
 /tbw announce qq机器猫更新啦!
 /tbw mute 12345678 600 Advertising - 禁言玩家12345678 10分钟，原因：Advertising
@@ -35,12 +41,18 @@ async def handle_help_command(message_text, user_id, group_id, message_type):
     
 基础命令：
 /tbw bw <玩家名> - 查询玩家的Bedwars统计数据
+/tbw bw <玩家名> <模式> - 查询玩家的分模式统计卡片(左上角标注模式名;模式:solo、4s、2v2/duel、ranked,经验版模式后加 xp)
+/tbw duel <玩家名> - 查询玩家竞技场数据(低版本 Duels / 高版本 Practice)
+/tbw stats <玩家名> - 查询玩家大厅数据卡片(大厅等级、经验、街机硬币、语言、Rank 礼物)
 /tbw pl 或 /tbw lb - 查看玩家列表（已弃用）
 /tbw ref <反馈内容> - 向管理组发送反馈信息
 /tbw report <QQ> <原因>
 使用示例：
 /tbw report @rootlaw03 刷屏
 /tbw bw k05 - 查询玩家k05的Bedwars统计数据
+/tbw bw k05 solo - 仅查询玩家k05的单人局数据卡片
+/tbw duel k05 - 查询玩家k05的竞技场数据
+/tbw stats k05 - 查询玩家k05的大厅数据卡片
 /tbw ref 管理组变女仆!"""
     
     return {
