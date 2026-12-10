@@ -318,7 +318,8 @@ def _rank_label(player_info: dict) -> tuple[str, str | None]:
 
 
 # 段位颜色:段位文本(_rank_label 派生)→ 游戏内同款前缀文本(含 & 色码)。
-# 颜色对齐服务器游戏内段位前缀配置;表外段位(owner/helper/gm 等)用主题色。
+# 颜色对齐服务器游戏内段位前缀配置(luckperms 组级 prefix 实测);
+# helper/staffalt 游戏内无组级前缀 → 表外段位用主题色。
 # 表内「+」段颜色为默认值;API 给出 rankPlusColor(生效前缀「+」段颜色名)时优先于默认——
 # 用户级前缀可自定义 ++ 颜色(如深蓝 ++/粉 ++)。
 RANK_COLORS = {
@@ -329,6 +330,13 @@ RANK_COLORS = {
     "[VIP+]": "&a[VIP&6+&a]",
     "[YOUTUBE]": "&c[&fYOUTUBE&c]",
     "[BILIBILI]": "&d[BILIBILI]",
+    # owner/admin/gm/build/build+ 游戏内共用通用 [T] 前缀(&c[&9T&c],红括号、名字红):
+    # 段位文本按红系渲染,名字色继承尾部 &c 红,与游戏内一致。
+    "[OWNER]": "&c[OWNER]",
+    "[ADMIN]": "&c[ADMIN]",
+    "[GM]": "&c[GM]",
+    "[BUILD]": "&c[BUILD]",
+    "[BUILD+]": "&c[BUILD+]",
 }
 
 
@@ -344,10 +352,10 @@ def build_identity_line(player_info: dict, name: str, draw: ImageDraw.ImageDraw,
     prefix, plus = _rank_label(player_info)
     colored = None
     if prefix:
-        label = f"[{prefix}" + (f"+{plus}]" if plus else "]")
+        label = f"[{prefix}" + (f"+{plus}]" if plus is not None else "]")
         colored = RANK_COLORS.get(label)
         plus_code = mccolor.color_code_for_name(str(player_info.get("rankPlusColor") or ""))
-        if colored and plus and plus_code:
+        if colored and plus is not None and plus_code:
             # rankPlusColor 优先:替换「+」串前紧邻的色码(如 &c++ → &1++)。
             idx = colored.find("+")
             amp = colored.rfind("&", 0, idx)
