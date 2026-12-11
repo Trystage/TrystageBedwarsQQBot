@@ -165,7 +165,7 @@ def render_arena_card(
     wins_size = fit_text_size(wins_text, "bold", round((px1 - px0) * 0.42), dp(48), dp(18))
     block_h = label_size + gap_label_value + wins_size
     block_top = py0 + (panel_h - block_h) / 2
-    _text(draw, (px0 + inner, block_top), "低版本胜场", "regular", label_size, theme.text_dim)
+    _text(draw, (px0 + inner, block_top), "总胜场", "regular", label_size, theme.text_dim)
     _text(draw, (px0 + inner, block_top + label_size + gap_label_value), wins_text, "bold",
           wins_size, theme.text)
 
