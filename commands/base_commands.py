@@ -8,8 +8,13 @@ def is_bw_command(message_text):
 
 
 def is_duel_command(message_text):
-    """检查是否为竞技场查询命令(低版本 Duels / 高版本 Practice)"""
+    """检查是否为低版本竞技场查询命令(/tbw duel / /tbw duels)"""
     return message_text.startswith("/tbw duel")
+
+
+def is_practice_command(message_text):
+    """检查是否为高版本竞技场查询命令(/tbw prac / /tbw practice)"""
+    return message_text.startswith("/tbw prac")
 
 
 def is_stats_command(message_text):

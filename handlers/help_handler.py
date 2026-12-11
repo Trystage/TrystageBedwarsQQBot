@@ -14,8 +14,9 @@ async def handle_help_command(message_text, user_id, group_id, message_type):
 基础命令：
 /tbw bw <玩家名> - 查询玩家的Bedwars统计数据
 /tbw bw <玩家名> <模式> - 查询玩家的分模式统计卡片(左上角标注模式名;模式:solo、4s、2v2/duel、ranked,经验版模式后加 xp)
-/tbw duels <玩家名> - 查询玩家竞技场数据卡片(低版本 Duels / 高版本 Practice)
-/tbw stats <玩家名> - 查询玩家大厅数据卡片(大厅等级、经验、街机硬币、语言、Rank 礼物)
+/tbw duels <玩家名> - 查询玩家低版本竞技场数据卡片(场次/胜场/负场/W-L)
+/tbw practice <玩家名> - 查询玩家高版本竞技场数据卡片(击杀/死亡/K-D)
+/tbw stats <玩家名> - 查询玩家大厅数据卡片(大厅等级、经验、街机硬币、语言、Rank 礼物、社交绑定)
 /tbw pl 或 /tbw lb - 查看玩家列表（已弃用）
 /tbw ref <反馈内容> - 向管理组发送反馈信息
 /tbw report <QQ> <原因>
@@ -42,8 +43,9 @@ async def handle_help_command(message_text, user_id, group_id, message_type):
 基础命令：
 /tbw bw <玩家名> - 查询玩家的Bedwars统计数据
 /tbw bw <玩家名> <模式> - 查询玩家的分模式统计卡片(左上角标注模式名;模式:solo、4s、2v2/duel、ranked,经验版模式后加 xp)
-/tbw duels <玩家名> - 查询玩家竞技场数据卡片(低版本 Duels / 高版本 Practice)
-/tbw stats <玩家名> - 查询玩家大厅数据卡片(大厅等级、经验、街机硬币、语言、Rank 礼物)
+/tbw duels <玩家名> - 查询玩家低版本竞技场数据卡片(场次/胜场/负场/W-L)
+/tbw practice <玩家名> - 查询玩家高版本竞技场数据卡片(击杀/死亡/K-D)
+/tbw stats <玩家名> - 查询玩家大厅数据卡片(大厅等级、经验、街机硬币、语言、Rank 礼物、社交绑定)
 /tbw pl 或 /tbw lb - 查看玩家列表（已弃用）
 /tbw ref <反馈内容> - 向管理组发送反馈信息
 /tbw report <QQ> <原因>

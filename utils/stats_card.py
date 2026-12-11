@@ -311,6 +311,10 @@ def _rank_label(player_info: dict) -> tuple[str, str | None]:
     rank = rank.replace("_PLUS", "+").replace("_", "").lower()
     if rank in ("", "default", "none"):
         return "", None
+    # owner/admin/gm/build/build+ 游戏内共用通用 [T] 前缀(&c[&9T&c]):
+    # chip 统一显示 T,与游戏内聊天一致(不显示段位名)。
+    if rank in ("owner", "admin", "gm", "build", "build+"):
+        return "T", None
     if "+" in rank:
         base, plus = rank.split("+", 1)
         return base.upper(), plus
@@ -330,13 +334,9 @@ RANK_COLORS = {
     "[VIP+]": "&a[VIP&6+&a]",
     "[YOUTUBE]": "&c[&fYOUTUBE&c]",
     "[BILIBILI]": "&d[BILIBILI]",
-    # owner/admin/gm/build/build+ 游戏内共用通用 [T] 前缀(&c[&9T&c],红括号、名字红):
-    # 段位文本按红系渲染,名字色继承尾部 &c 红,与游戏内一致。
-    "[OWNER]": "&c[OWNER]",
-    "[ADMIN]": "&c[ADMIN]",
-    "[GM]": "&c[GM]",
-    "[BUILD]": "&c[BUILD]",
-    "[BUILD+]": "&c[BUILD+]",
+    # owner/admin/gm/build/build+ 游戏内共用通用 [T] 前缀:chip 统一显示 T
+    # (红括号、蓝 T),尾部 &c → 玩家名继承红,与游戏内聊天完全一致。
+    "[T]": "&c[&9T&c]",
 }
 
 

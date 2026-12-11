@@ -4,7 +4,7 @@
 # 渲染复用 utils.lobby_card 的 MD3 卡片(与 Bedwars 卡片共用绘制组件)。
 
 from utils.lobby_card import render_lobby_card
-from modules.bedwarsstats import get_player_data, normalize_rank, render_card_response
+from modules.bedwarsstats import format_social_bilibili, get_player_data, normalize_rank, render_card_response, social_card_items
 
 
 def _num(value) -> int:
@@ -32,6 +32,10 @@ def build_lobby_card_info(player_name: str, data: dict) -> dict:
         "rank": normalize_rank(data),
         # rankPlusColor 透传:生效前缀「+」段颜色名(如 DARK_BLUE);API 在无 + 段时省略该键。
         "rankPlusColor": plus_color if isinstance(plus_color, str) else None,
+        # 回复文本社交行:Bilibili 链接原样发出(QQ 自动识别 URL);无绑定则不追加。
+        "社交": format_social_bilibili(data),
+        # 卡片图片社交组:QQ/Hypixel/抖音 的 (key, 显示名, 值) 三元组(Bilibili 不在卡片)。
+        "社交绑定": social_card_items(data),
         "大厅等级": _num(level.get("lastlevel")),
         "经验": _num(level.get("experience")),
         "街机硬币": _num(economy.get("arcade")),

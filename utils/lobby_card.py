@@ -4,12 +4,13 @@
     身份行:段位 chip · 玩家名 ················· 语言
     ─────────────────────────────────────────────
     主指标面板:大厅等级大字 + 经验数值
-    ┌─ 经济 ──┐ ┌─ Rank 礼物 ──┐
-    │ 紧凑列表 │ │ 紧凑列表      │
-    └─────────┘ └──────────────┘
+    ┌─ 经济 ──┐ ┌─ Rank 礼物 ──┐ ┌─ 社交绑定 ──┐
+    │ 紧凑列表 │ │ 紧凑列表      │ │ QQ/Hypixel/抖音 │(有绑定才加组)
+    └─────────┘ └──────────────┘ └────────────┘
 
 输入 dict 用与 Bedwars 卡片一致的中文字段约定(玩家名/rank/大厅等级/经验/
-街机硬币/语言/礼物送出/礼物收到/礼物Rank送出)。
+街机硬币/语言/礼物送出/礼物收到/礼物Rank送出/社交绑定)。
+社交绑定不进卡片:Bilibili 链接随回复文本发送(render_card_response 追加)。
 
 绘制原语复用 utils.stats_card 与 utils.md3(公共逻辑沉淀,不复制粘贴);
 其中下划线开头的构件是 stats_card 的内部工具,跨模块复用属有意为之。
@@ -64,12 +65,13 @@ def build_lobby_metrics(player_info: dict) -> dict:
         "gift_sent": _num(player_info.get("礼物送出")),
         "gift_received": _num(player_info.get("礼物收到")),
         "gift_rank_sent": _num(player_info.get("礼物Rank送出")),
+        "social": list(player_info.get("社交绑定") or []),
     }
 
 
 def build_lobby_groups(m: dict) -> list[StatGroup]:
     """仪表盘右侧的紧凑指标列表。"""
-    return [
+    groups = [
         StatGroup("经济", (
             StatItem("coins", "街机硬币", _fmt_int(m["coins"])),
         )),
@@ -79,6 +81,12 @@ def build_lobby_groups(m: dict) -> list[StatGroup]:
             StatItem("rank_sent", "Rank 送出", _fmt_int(m["gift_rank_sent"])),
         )),
     ]
+    # 社交绑定(QQ/Hypixel/抖音)单独成组;Bilibili 走回复文本,不在卡片里。
+    # 无绑定时不加组(版式保持两列)。
+    if m.get("social"):
+        groups.append(StatGroup("社交绑定",
+                                tuple(StatItem(key, label, value) for key, label, value in m["social"])))
+    return groups
 
 
 def render_lobby_card(

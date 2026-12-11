@@ -196,6 +196,27 @@ def build_player_card_info(player_name: str, data: dict) -> dict:
     }
 
 
+# 社交绑定拆分(仅 /tbw stats 大厅卡片使用):
+# 回复文本只发 Bilibili 链接(QQ 自动识别 URL);其余(QQ/Hypixel/抖音)渲染进卡片图片。
+# 未绑定(空串)省略;无绑定时返回空串/空列表(调用方不渲染对应内容)。
+def format_social_bilibili(data: dict) -> str:
+    links = (data.get("socialMedia") or {}).get("links") or {}
+    return str(links.get("BILIBILI") or "")
+
+
+def social_card_items(data: dict) -> list[tuple[str, str, str]]:
+    """渲染进卡片的社交绑定:(key, 显示名, 值) 三元组;Bilibili 不在卡片(走回复文本)。"""
+    links = (data.get("socialMedia") or {}).get("links") or {}
+    items = []
+    if links.get("QQ"):
+        items.append(("qq", "QQ", str(links["QQ"])))
+    if links.get("HYPIXEL"):
+        items.append(("hypixel", "Hypixel", str(links["HYPIXEL"])))
+    if links.get("DOUYIN"):
+        items.append(("douyin", "抖音", str(links["DOUYIN"])))
+    return items
+
+
 async def query_player_info(player_name: str) -> dict:
     data = await get_player_data(player_name)
 
@@ -218,12 +239,17 @@ def render_card_response(card_info: dict, message_type, user_id, group_id,
         os.path.join(CACHE_DIR, f"{file_tag}_{uuid.uuid4().hex[:12]}.png")
     )
     renderer(card_info, BACKGROUND_IMAGE, output_image_path, **render_kwargs)
+    message = f"[CQ:image,file=file://{output_image_path}]"
+    social = str(card_info.get("社交") or "")
+    if social:
+        # 大厅卡回复:Bilibili 链接跟在图片 CQ 码后面(QQ 自动识别 URL);空则不追加。
+        message += f"\n{social}"
     return {
         "action": "send_msg",
         "params": {
             "user_id": user_id if message_type == "private" else None,
             "group_id": group_id if message_type == "group" else None,
-            "message": f"[CQ:image,file=file://{output_image_path}]"
+            "message": message
         }
     }
 

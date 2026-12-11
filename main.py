@@ -6,6 +6,7 @@ import websockets
 from commands.base_commands import (
     is_bw_command,
     is_duel_command,
+    is_practice_command,
     is_stats_command,
     is_player_list_command,
     is_announce_command,
@@ -17,6 +18,7 @@ from commands.base_commands import (
 from handlers.announcement_handler import handle_announce_command, handle_feedback_command
 from handlers.bedwars_handler import handle_bedwars_command
 from handlers.duel_handler import handle_duel_command
+from handlers.practice_handler import handle_practice_command
 from handlers.stats_handler import handle_stats_command
 from handlers.punishment_handler import handle_mute_command
 from handlers.report_handler import handle_report_command
@@ -43,10 +45,15 @@ async def handle_message(websocket):
                     await send_response(websocket, user_id, group_id, message_type, "查询中")
                     response_message = await handle_bedwars_command(message_text, user_id, group_id, message_type)
 
-                # 处理竞技场查询命令
+                # 处理低版本竞技场查询命令
                 elif is_duel_command(message_text):
                     await send_response(websocket, user_id, group_id, message_type, "查询中")
                     response_message = await handle_duel_command(message_text, user_id, group_id, message_type)
+
+                # 处理高版本竞技场查询命令
+                elif is_practice_command(message_text):
+                    await send_response(websocket, user_id, group_id, message_type, "查询中")
+                    response_message = await handle_practice_command(message_text, user_id, group_id, message_type)
 
                 # 处理大厅数据查询命令
                 elif is_stats_command(message_text):
