@@ -36,6 +36,10 @@ from utils.md3 import (
 # 同时用于抽取种子色与抠出立绘。
 CHARACTER_REGION = (0.0, 0.10, 0.36, 1.0)
 
+STREAK_COLOR_GOLD = "#E0A30C"
+STREAK_COLOR_RED = "#E5484D"
+STREAK_COLOR_BLUE = "#3B82F6"
+
 
 @dataclass(frozen=True)
 class StatItem:
@@ -97,6 +101,7 @@ def build_metrics(player_info: dict) -> dict:
     """把原始字段整理成一份中间结构，供版式使用。"""
     wins = player_info.get("胜场", 0)
     losses = player_info.get("败场", 0)
+    winstreak = _num(player_info.get("winstreak"))
     kills = player_info.get("击杀", 0)
     deaths = player_info.get("死亡", 0)
     fk = player_info.get("FK", 0)
@@ -128,6 +133,7 @@ def build_metrics(player_info: dict) -> dict:
 
     return {
         "wins": wins, "losses": losses, "games": games,
+        "winstreak": winstreak,
         "winrate": _ratio_value(wins, games),
         "wl": _fmt_ratio(wins, losses),
         "kills": kills, "deaths": deaths,
@@ -444,8 +450,19 @@ def render_stats_card(
     wins_block_h = wins_label_size + wins_gap + ws
     wins_top = py0 + (panel_h - wins_block_h) / 2
 
-    _text(draw, (px0 + inner, wins_top), "总胜场", "regular", wins_label_size, theme.text_dim)
-    _text(draw, (px0 + inner, wins_top + wins_label_size + wins_gap), wins_text, "bold", ws, theme.text)
+    _text(draw, (px0 + inner, wins_top), "连胜", "regular", wins_label_size, theme.text_dim)
+    ws_raw = m["winstreak"]
+    ws_text = _fmt_int(ws_raw) if ws_raw is not None else "—"
+    ws_color = theme.text
+    if ws_raw is not None:
+        if ws_raw >= 50:
+            ws_color = STREAK_COLOR_BLUE
+        elif ws_raw >= 10:
+            ws_color = STREAK_COLOR_RED
+        elif ws_raw >= 5:
+            ws_color = STREAK_COLOR_GOLD
+    _text(draw, (px0 + inner, wins_top + wins_label_size + wins_gap), ws_text, "bold", ws,
+          ws_color, max_w=round((px1 - px0) * 0.42))
 
     # 右侧：等级 / 经验进度条。
     # 设计约定：「等级 + 经验数值 + 经验进度条 + 说明」合并为一个矩形块，

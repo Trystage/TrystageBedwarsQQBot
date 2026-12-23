@@ -145,6 +145,7 @@ async def query_player_info(player_name: str) -> dict:
     level_progress = _find_player_value(
         ctx, "level_progress", "levelProgress", "progress", "xp_progress",
     )
+    wins_streak = _find_player_value(ctx, "winstreak", "ws", "连胜")
     lang = _find_player_value(ctx, "language", "lang", "locale", "语言")
     iso = str(lang) if lang not in (None, "") else "—"
 
@@ -169,6 +170,7 @@ async def query_player_info(player_name: str) -> dict:
         "等级": level,
         "xp": xp,
         "xp_req": xp_required,
+        "winstreak": wins_streak,
         "level_progress": level_progress,
         "语言": iso,
         "rank": "default",
