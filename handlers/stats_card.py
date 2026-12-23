@@ -101,7 +101,7 @@ def build_metrics(player_info: dict) -> dict:
     """把原始字段整理成一份中间结构，供版式使用。"""
     wins = player_info.get("胜场", 0)
     losses = player_info.get("败场", 0)
-    winstreak = _num(player_info.get("winstreak"))
+    winstreak = _num(player_info.get("win_streak"))
     kills = player_info.get("击杀", 0)
     deaths = player_info.get("死亡", 0)
     fk = player_info.get("FK", 0)
@@ -133,7 +133,7 @@ def build_metrics(player_info: dict) -> dict:
 
     return {
         "wins": wins, "losses": losses, "games": games,
-        "winstreak": winstreak,
+        "win_streak": winstreak,
         "winrate": _ratio_value(wins, games),
         "wl": _fmt_ratio(wins, losses),
         "kills": kills, "deaths": deaths,
@@ -451,7 +451,7 @@ def render_stats_card(
     wins_top = py0 + (panel_h - wins_block_h) / 2
 
     _text(draw, (px0 + inner, wins_top), "连胜", "regular", wins_label_size, theme.text_dim)
-    ws_raw = m["winstreak"]
+    ws_raw = m["win_streak"]
     ws_text = _fmt_int(ws_raw) if ws_raw is not None else "—"
     ws_color = theme.text
     if ws_raw is not None:
