@@ -170,8 +170,8 @@ def build_player_card_info(player_name: str, data: dict) -> dict:
         )
         level_progress = _find_player_value(data, "level_progress", "levelProgress", "progress", "xp_progress")
 
-    # 连胜：API 字段为 win_streak（当前连胜）；winstreak 为历史最佳，仅在缺失时兜底。
-    win_streak = _find_player_value(data, "win_streak", "winstreak", "ws", "连胜")
+    # 连胜：API 的 stats.Bedwars.winstreak 即总连胜（小写键）；win_streak 仅作兼容兜底。
+    win_streak = _find_player_value(data, "winstreak", "win_streak", "ws", "连胜")
 
     lang = _find_player_value(data, "language", "lang", "locale", "语言")
     iso = str(lang) if lang not in (None, "") else "—"
