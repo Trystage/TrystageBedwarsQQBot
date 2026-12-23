@@ -37,6 +37,10 @@ from utils.md3 import (
 # 同时用于抽取种子色与抠出立绘。
 CHARACTER_REGION = (0.0, 0.10, 0.36, 1.0)
 
+STREAK_COLOR_GOLD = "#E0A30C"
+STREAK_COLOR_RED = "#E5484D"
+STREAK_COLOR_BLUE = "#3B82F6"
+
 
 @dataclass(frozen=True)
 class StatItem:
@@ -98,6 +102,7 @@ def build_metrics(player_info: dict) -> dict:
     """把原始字段整理成一份中间结构，供版式使用。"""
     wins = player_info.get("胜场", 0)
     losses = player_info.get("败场", 0)
+    winstreak = _num(player_info.get("winstreak"))
     kills = player_info.get("击杀", 0)
     deaths = player_info.get("死亡", 0)
     fk = player_info.get("FK", 0)
@@ -129,6 +134,7 @@ def build_metrics(player_info: dict) -> dict:
 
     return {
         "wins": wins, "losses": losses, "games": games,
+        "winstreak": winstreak,
         "winrate": _ratio_value(wins, games),
         "wl": _fmt_ratio(wins, losses),
         "kills": kills, "deaths": deaths,
@@ -522,17 +528,27 @@ def render_stats_card(
     px0, py0, px1, py1 = panel_rect
     inner = dp(22)
 
-    # 左侧：总胜场。同样遵循"矩形块 + 垂直居中"的设计语言：
+    # 左侧：连胜。同样遵循"矩形块 + 垂直居中"的设计语言：
     # 标签与数字组成一个块，整块在面板高度内居中，与右侧胜率块视觉齐平。
     wins_label_size = dp(13)
-    wins_text = _fmt_int(m["wins"])
-    ws = fit_text_size(wins_text, "bold", round((px1 - px0) * 0.42), dp(48), dp(18))
     wins_gap = dp(6)
+
+    ws_raw = m["winstreak"]
+    ws_text = _fmt_int(ws_raw) if ws_raw is not None else "—"
+    ws_color = theme.text
+    if ws_raw is not None:
+        if ws_raw >= 50:
+            ws_color = STREAK_COLOR_BLUE
+        elif ws_raw >= 10:
+            ws_color = STREAK_COLOR_RED
+        elif ws_raw >= 5:
+            ws_color = STREAK_COLOR_GOLD
+    ws = fit_text_size(ws_text, "bold", round((px1 - px0) * 0.42), dp(48), dp(18))
     wins_block_h = wins_label_size + wins_gap + ws
     wins_top = py0 + (panel_h - wins_block_h) / 2
-
     _text(draw, (px0 + inner, wins_top), wins_label, "regular", wins_label_size, theme.text_dim)
-    _text(draw, (px0 + inner, wins_top + wins_label_size + wins_gap), wins_text, "bold", ws, theme.text)
+    _text(draw, (px0 + inner, wins_top + wins_label_size + wins_gap), ws_text, "bold", ws,
+          ws_color, max_w=round((px1 - px0) * 0.42))
 
     # 右侧：等级 / 经验进度条。
     # 设计约定：「等级 + 经验数值 + 经验进度条 + 说明」合并为一个矩形块，
