@@ -533,7 +533,7 @@ def render_stats_card(
     wins_label_size = dp(13)
     wins_gap = dp(6)
 
-    ws_raw = m["winstreak"]
+    ws_raw = m["win_streak"]
     ws_text = _fmt_int(ws_raw) if ws_raw is not None else "—"
     ws_color = theme.text
     if ws_raw is not None:
