@@ -18,6 +18,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter
 
 from config import BACKGROUND_IMAGE, HERO_IMAGE
+from utils import mccolor
 from utils.md3 import (
     ColorScheme,
     elevation_shadow,
@@ -118,7 +119,7 @@ def build_metrics(player_info: dict) -> dict:
     level = player_info.get("等级")
     lv = _num(level)
     if lv is not None and lv <= 0:
-        level = None                      # 旧数据里的占位 0 视为无数据
+        level = None                      # 等级 0 视为无数据(尚无床战等级记录)
 
     xp = _num(player_info.get("xp"))
     xp_req = _num(player_info.get("xp_req"))
@@ -316,22 +317,79 @@ def _rank_label(player_info: dict) -> tuple[str, str | None]:
     rank = rank.replace("_PLUS", "+").replace("_", "").lower()
     if rank in ("", "default", "none"):
         return "", None
+    # owner/admin/gm/build/build+ 游戏内共用通用 [T] 前缀(&c[&9T&c]):
+    # chip 统一显示 T,与游戏内聊天一致(不显示段位名)。
+    if rank in ("owner", "admin", "gm", "build", "build+"):
+        return "T", None
     if "+" in rank:
         base, plus = rank.split("+", 1)
         return base.upper(), plus
     return rank.upper(), None
 
 
-def _chip(draw: ImageDraw.ImageDraw, pos, text: str, fill: str, text_color: str, size: int) -> int:
+# 段位颜色:段位文本(_rank_label 派生)→ 游戏内同款前缀文本(含 & 色码)。
+# 颜色对齐服务器游戏内段位前缀配置(luckperms 组级 prefix 实测);
+# helper/staffalt 游戏内无组级前缀 → 表外段位用主题色。
+# 表内「+」段颜色为默认值;API 给出 rankPlusColor(生效前缀「+」段颜色名)时优先于默认——
+# 用户级前缀可自定义 ++ 颜色(如深蓝 ++/粉 ++)。
+RANK_COLORS = {
+    "[MVP]": "&b[MVP]",
+    "[MVP+]": "&b[MVP&c+&b]",
+    "[MVP++]": "&6[MVP&c++&6]",
+    "[VIP]": "&a[VIP]",
+    "[VIP+]": "&a[VIP&6+&a]",
+    "[YOUTUBE]": "&c[&fYOUTUBE&c]",
+    "[BILIBILI]": "&d[BILIBILI]",
+    # owner/admin/gm/build/build+ 游戏内共用通用 [T] 前缀:chip 统一显示 T
+    # (红括号、蓝 T),尾部 &c → 玩家名继承红,与游戏内聊天完全一致。
+    "[T]": "&c[&9T&c]",
+}
+
+
+def build_identity_line(player_info: dict, name: str, draw: ImageDraw.ImageDraw, x: int, y: int,
+                        theme: Theme, dp, max_w: int, corner_label: str | None = None) -> int:
+    """三张卡片共用的身份行:单行渲染「[段位] 玩家名」(corner_label 给出时居中两者之间)。
+
+    无背景框,整行同一字号同一字体(按可用宽度自动收缩);RANK_COLORS 内的段位按
+    游戏内前缀色码逐段渲染,表外段位用主题色;API 给出 rankPlusColor(生效前缀
+    「+」段颜色名)时覆盖默认「+」段色码;玩家名继承前缀尾部色码(与游戏内一致)。
+    返回行尾 x 坐标。
+    """
+    prefix, plus = _rank_label(player_info)
+    colored = None
+    if prefix:
+        label = f"[{prefix}" + (f"+{plus}]" if plus is not None else "]")
+        colored = RANK_COLORS.get(label)
+        plus_code = mccolor.color_code_for_name(str(player_info.get("rankPlusColor") or ""))
+        if colored and plus is not None and plus_code:
+            # rankPlusColor 优先:替换「+」串前紧邻的色码(如 &c++ → &1++)。
+            idx = colored.find("+")
+            amp = colored.rfind("&", 0, idx)
+            if amp != -1 and idx - amp == 2:
+                colored = colored[:amp + 1] + plus_code + colored[amp + 2:]
+
+    # 名字颜色:游戏内名字颜色由前缀最后生效色码决定;表外段位用主题色。
+    name_color = mccolor.last_color(colored, theme.text) if colored else theme.text
+    segs: list[tuple[str, str]] = []
+    if prefix:
+        if colored:
+            segs += [(chunk, color or theme.text) for chunk, color, _bold in mccolor.segments(colored)]
+        else:
+            segs.append((label, theme.text))
+        segs.append((" ", theme.text))
+    if corner_label:
+        segs.append((corner_label, theme.text))
+        segs.append((" ", theme.text))
+    segs.append((name, name_color))
+
+    plain = "".join(chunk for chunk, _ in segs)
+    size = fit_text_size(plain, "bold", max_w, dp(32), dp(13))
     font = load_font("bold", size)
-    tw = font.getlength(text)
-    pad_x, pad_y = round(size * 0.8), round(size * 0.35)
-    h = size + pad_y * 2
-    w = tw + pad_x * 2
-    x0, y0 = pos
-    rounded_rect(draw, (x0, y0, x0 + w, y0 + h), radius=h // 2, fill=fill)
-    draw.text((x0 + pad_x, y0 + pad_y - 2), text, font=font, fill=text_color)
-    return round(w)
+    cursor = x
+    for chunk, color in segs:
+        _text(draw, (cursor, y), chunk, "bold", size, color, anchor="lm")
+        cursor += font.getlength(chunk)
+    return round(cursor)
 
 
 def _progress_bar(draw: ImageDraw.ImageDraw, box, ratio: float | None, theme: Theme,
@@ -347,6 +405,45 @@ def _progress_bar(draw: ImageDraw.ImageDraw, box, ratio: float | None, theme: Th
     rounded_rect(draw, (x0, y0, x0 + w, y1), radius=radius, fill=theme.accent)
 
 
+# ------------------------------------------------------------------ 指标列版式
+
+
+def draw_stat_groups(canvas: Image.Image, draw: ImageDraw.ImageDraw, groups: list[StatGroup],
+                     content_left: float, grid_top: float, grid_bottom: float,
+                     content_w: float, theme: Theme, dp) -> None:
+    """绘制多列紧凑指标面板。Bedwars 卡片与大厅卡片共用,避免两套版式各画一遍。"""
+    col_gap = dp(12)
+    col_w = (content_w - col_gap * (len(groups) - 1)) / len(groups)
+    grid_h = grid_bottom - grid_top
+
+    for i, group in enumerate(groups):
+        cx = content_left + i * (col_w + col_gap)
+        rect = (cx, grid_top, cx + col_w, grid_top + grid_h)
+        elevation_shadow(canvas, rect, radius=dp(18), blur=dp(14),
+                         opacity=theme.shadow_opacity, offset=(0, dp(2)))
+        draw = ImageDraw.Draw(canvas)
+        rounded_rect(draw, rect, radius=dp(18), fill=theme.panel_alt)
+
+        cpad = dp(16)
+        _text(draw, (cx + cpad, grid_top + dp(14)), group.title, "bold", dp(13),
+              theme.accent, max_w=round(col_w - cpad * 2))
+
+        # 标题下细分隔线
+        sy = grid_top + dp(40)
+        draw.line((cx + cpad, sy, cx + col_w - cpad, sy), fill=theme.divider, width=max(1, dp(1)))
+
+        row_top = sy + dp(12)
+        row_h = (grid_top + grid_h - dp(12) - row_top) / max(1, len(group.items))
+        for j, item in enumerate(group.items):
+            ry = row_top + j * row_h
+            _text(draw, (cx + cpad, ry), item.label, "regular", dp(12), theme.text_dim,
+                  max_w=round(col_w - cpad * 2))
+            vmax = round(col_w - cpad * 2)
+            vsize = fit_text_size(item.value, "bold", vmax, dp(21), dp(10))
+            _text(draw, (cx + col_w - cpad, ry + dp(15)), item.value, "bold", vsize,
+                  theme.text, max_w=vmax, anchor="rt")
+
+
 # ------------------------------------------------------------------ 主渲染
 
 
@@ -357,16 +454,19 @@ def render_stats_card(
     dark: bool = False,
     seed_color: str | None = None,
     canvas_size: tuple[int, int] = (1000, 560),
+    corner_label: str | None = None,   # 模式卡:身份行左上角的模式标签(与名字同色同大小)
+    wins_label: str = "连胜",           # 主指标标签;模式卡传"胜场"
 ) -> Image.Image:
     """渲染仪表盘版战绩卡。
 
     版式（自上而下、左角色右内容）：
-        身份行：段位 chip · 玩家名 ················· 等级
+        身份行：段位 chip · [模式标签(模式卡)] · 玩家名
         ─────────────────────────────────────────────────
-        主指标面板：胜场大字 + 胜率进度条
+        主指标面板：胜场大字 + 床战等级/经验进度条
         ┌─ 对局 ──┐ ┌─ 战斗 ──┐ ┌─ 终局 ──┐ ┌─ 资源 ──┐
         │ 紧凑列表 │ │ 紧凑列表 │ │ 紧凑列表 │ │ 紧凑列表 │
         └─────────┘ └─────────┘ └─────────┘ └─────────┘
+        右下角：品牌字 TrystageBedwars
     """
     background_path = str(background_image_path)
     if seed_color is None:
@@ -404,25 +504,12 @@ def render_stats_card(
     # ---------------- 身份行 ----------------
     head_top = dp(28)
     head_h = dp(46)
-    cursor = content_left
-    prefix, plus = _rank_label(player_info)
-    if prefix:
-        label = f"[{prefix}" + (f"+{plus}]" if plus else "]")
-        cursor += _chip(draw, (cursor, head_top + (head_h - (dp(16) + 12)) / 2),
-                        label, theme.chip_bg, theme.chip_text, dp(16)) + dp(14)
-
+    # 身份行:段位与玩家名一行(三卡共用构件),无背景框,整行同字号同字体;
+    # 模式标签(corner_label)给出时位于段位与名字之间。
     name = str(player_info.get("玩家名") or "Unknown")
-    level = player_info.get("等级")
-    meta = f"等级 {level}" if level not in (None, "") else "Trystage Bedwars"
-    meta_size = dp(15)
-    meta_w = load_font("regular", meta_size).getlength(meta)
-    _text(draw, (content_right, head_top + head_h / 2), meta, "regular", meta_size,
-          theme.text_dim, anchor="rm")
-
-    name_max = (content_right - dp(16) - meta_w) - cursor
-    name_size = fit_text_size(name, "bold", name_max, dp(32), dp(13))
-    _text(draw, (cursor, head_top + head_h / 2), name, "bold", name_size,
-          theme.text, max_w=name_max, anchor="lm")
+    line_max = (content_right - dp(16)) - content_left
+    build_identity_line(player_info, name, draw, content_left, head_top + head_h / 2,
+                        theme, dp, line_max, corner_label=corner_label)
 
     div_y = head_top + head_h + dp(4)
     draw.line((content_left, div_y, content_right, div_y), fill=theme.divider, width=max(1, dp(1)))
@@ -441,16 +528,10 @@ def render_stats_card(
     px0, py0, px1, py1 = panel_rect
     inner = dp(22)
 
-    # 左侧：总胜场。同样遵循"矩形块 + 垂直居中"的设计语言：
+    # 左侧：连胜。同样遵循"矩形块 + 垂直居中"的设计语言：
     # 标签与数字组成一个块，整块在面板高度内居中，与右侧胜率块视觉齐平。
     wins_label_size = dp(13)
-    wins_text = _fmt_int(m["wins"])
-    ws = fit_text_size(wins_text, "bold", round((px1 - px0) * 0.42), dp(48), dp(18))
-    wins_gap = dp(6)
-    wins_block_h = wins_label_size + wins_gap + ws
-    wins_top = py0 + (panel_h - wins_block_h) / 2
-
-    _text(draw, (px0 + inner, wins_top), "连胜", "regular", wins_label_size, theme.text_dim)
+    m_label = wins_label  # 模式卡仍传「胜场」，全局卡用默认「连胜」
     ws_raw = m["win_streak"]
     ws_text = _fmt_int(ws_raw) if ws_raw is not None else "—"
     ws_color = theme.text
@@ -461,6 +542,12 @@ def render_stats_card(
             ws_color = STREAK_COLOR_RED
         elif ws_raw >= 5:
             ws_color = STREAK_COLOR_GOLD
+    ws = fit_text_size(ws_text, "bold", round((px1 - px0) * 0.42), dp(48), dp(18))
+    wins_gap = dp(6)
+    wins_block_h = wins_label_size + wins_gap + ws
+    wins_top = py0 + (panel_h - wins_block_h) / 2
+
+    _text(draw, (px0 + inner, wins_top), m_label, "regular", wins_label_size, theme.text_dim)
     _text(draw, (px0 + inner, wins_top + wins_label_size + wins_gap), ws_text, "bold", ws,
           ws_color, max_w=round((px1 - px0) * 0.42))
 
@@ -496,8 +583,9 @@ def render_stats_card(
     block_h = lv_size + gap_label_bar + bar_h + gap_bar_foot + footer_size
     block_top = py0 + (panel_h - block_h) / 2          # ← 矩形块垂直居中
 
-    # 第 1 行：左「等级」标签，右等级数字
-    _text(draw, (bar_left, block_top + lv_size / 2 - label_size / 2 - dp(2)), "等级", "regular",
+    # 第 1 行:左「床战等级」标签,右等级数字。数据源是 player_levels(床战等级),
+    # 经验进度用 xp/xpRequired;无等级数据时数字显示"—"、进度条只画轨道。
+    _text(draw, (bar_left, block_top + lv_size / 2 - label_size / 2 - dp(2)), "床战等级", "regular",
           label_size, theme.text_dim)
     lv_text = "—" if lv is None else _fmt_int(lv)
     _text(draw, (bar_right, block_top), lv_text, "bold", lv_size, theme.accent, anchor="rt")
@@ -513,38 +601,13 @@ def render_stats_card(
 
     # ---------------- 四列紧凑指标 ----------------
     groups = build_groups(player_info)
-    grid_top = panel_top + panel_h + gap
-    grid_bottom = H - dp(26)
-    grid_h = grid_bottom - grid_top
-    col_gap = dp(12)
-    col_w = (content_w - col_gap * (len(groups) - 1)) / len(groups)
+    draw_stat_groups(canvas, draw, groups, content_left, panel_top + panel_h + gap,
+                     H - dp(26), content_w, theme, dp)
 
-    for i, group in enumerate(groups):
-        cx = content_left + i * (col_w + col_gap)
-        rect = (cx, grid_top, cx + col_w, grid_top + grid_h)
-        elevation_shadow(canvas, rect, radius=dp(18), blur=dp(14),
-                         opacity=theme.shadow_opacity, offset=(0, dp(2)))
-        draw = ImageDraw.Draw(canvas)
-        rounded_rect(draw, rect, radius=dp(18), fill=theme.panel_alt)
-
-        cpad = dp(16)
-        _text(draw, (cx + cpad, grid_top + dp(14)), group.title, "bold", dp(13),
-              theme.accent, max_w=round(col_w - cpad * 2))
-
-        # 标题下细分隔线
-        sy = grid_top + dp(40)
-        draw.line((cx + cpad, sy, cx + col_w - cpad, sy), fill=theme.divider, width=max(1, dp(1)))
-
-        row_top = sy + dp(12)
-        row_h = (grid_top + grid_h - dp(12) - row_top) / max(1, len(group.items))
-        for j, item in enumerate(group.items):
-            ry = row_top + j * row_h
-            _text(draw, (cx + cpad, ry), item.label, "regular", dp(12), theme.text_dim,
-                  max_w=round(col_w - cpad * 2))
-            vmax = round(col_w - cpad * 2)
-            vsize = fit_text_size(item.value, "bold", vmax, dp(21), dp(10))
-            _text(draw, (cx + col_w - cpad, ry + dp(15)), item.value, "bold", vsize,
-                  theme.text, max_w=vmax, anchor="rt")
+    # ---------------- 品牌字：右下角 ----------------
+    # 旧版品牌字挤在身份行右上角(与等级元信息互斥);现统一放右下角,不与内容抢位。
+    _text(draw, (content_right, H - dp(8)), "TrystageBedwars", "regular", dp(12),
+          theme.text_dim, anchor="rd")
 
     if output_path:
         canvas.convert("RGB").save(str(output_path))
